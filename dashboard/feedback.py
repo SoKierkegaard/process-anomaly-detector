@@ -1,12 +1,12 @@
 import pandas as pd
 import numpy as np
-import matplotlib.pyplot as plt
 import streamlit as st
 import shap
+import plotly.express as px
 
 def render_shap_explanation(iforest, scaler, process_features: pd.DataFrame):
     """
-    Renders a clear matplotlib bar chart explaining the Isolation Forest's anomaly score 
+    Renders an interactive Plotly bar chart explaining the Isolation Forest's anomaly score 
     for the specific process.
     """
     st.markdown("### Why is the model uncertain?")
@@ -33,26 +33,37 @@ def render_shap_explanation(iforest, scaler, process_features: pd.DataFrame):
         # We will flip the sign so positive = "Pushing towards Anomaly" for easier user reading.
         impacts = -1 * np.array(impacts)
         
+        # Create a dataframe for plotly
+        df_shap = pd.DataFrame({
+            "Feature": feature_names,
+            "Impact": impacts,
+            "Absolute Impact": np.abs(impacts)
+        })
+        
         # Sort by absolute impact
-        sort_idx = np.argsort(np.abs(impacts))
-        sorted_impacts = impacts[sort_idx]
-        sorted_features = [feature_names[i] for i in sort_idx]
+        df_shap = df_shap.sort_values("Absolute Impact", ascending=True)
         
-        # Red if pushing towards anomaly (>0), Blue if pushing towards normal (<0)
-        colors = ['#ff4d4d' if x > 0 else '#4da6ff' for x in sorted_impacts]
+        # Determine color
+        df_shap["Color"] = df_shap["Impact"].apply(lambda x: '#ff4d4d' if x > 0 else '#4da6ff')
         
-        fig, ax = plt.subplots(figsize=(8, 4))
-        plt.style.use("dark_background" if st.get_option("theme.base") == "dark" else "default")
+        fig = px.bar(
+            df_shap,
+            x="Impact",
+            y="Feature",
+            orientation='h',
+            title="Local Feature Importance",
+            color="Color",
+            color_discrete_map="identity"
+        )
         
-        ax.barh(sorted_features, sorted_impacts, color=colors)
-        ax.set_xlabel("Impact on Anomaly Score (Positive = More Suspicious)")
-        ax.set_title("Local Feature Importance")
+        fig.update_layout(
+            xaxis_title="Impact on Anomaly Score (Positive = More Suspicious)",
+            yaxis_title=None,
+            margin=dict(l=0, r=0, t=40, b=0),
+            showlegend=False
+        )
         
-        # Clean up borders
-        ax.spines['top'].set_visible(False)
-        ax.spines['right'].set_visible(False)
-        
-        st.pyplot(fig)
+        st.plotly_chart(fig, use_container_width=True)
         
     except Exception as e:
         st.error(f"Could not generate SHAP explanation: {e}")

@@ -1,18 +1,18 @@
-# 🔬 Intelligent Process Anomaly Detector
+# Intelligent Process Anomaly Detector
 
 An advanced, real-time machine learning dashboard built with Streamlit that monitors operating system processes, profiles their behavior, detects anomalies, and uses Human-in-the-Loop Active Learning to train a custom PyTorch Neural Network.
 
-## 🌟 Key Features
+## Key Features
 
-* **📡 Live OS Telemetry:** Tracks CPU %, RAM, and Thread count for all active Windows processes in real-time using `psutil`.
-* **📊 Unsupervised Profiling:** Uses **K-Means Clustering** and **PCA** to group processes into recognizable behavioral profiles (e.g., Background Services, Heavy Applications).
-* **🚨 Anomaly Detection:** Utilizes an **Isolation Forest** model to assign an anomaly score (0.0 to 1.0) to every process, instantly flagging weird resource spikes.
-* **🧠 Active Learning & Explainability:** Uses **SHAP** values to explain *why* a process is anomalous. The system asks for human feedback on "uncertain" processes to build a labeled dataset.
-* **🤖 Deep Supervised Classification:** Trains a custom **PyTorch Multi-Layer Perceptron (MLP)** directly in the browser based on your feedback, creating a highly personalized anomaly classifier.
+- **Live OS Telemetry:** Tracks CPU %, RAM, and Thread count for all active Windows processes in real-time using `psutil`.
+- **Unsupervised Profiling:** Uses **K-Means Clustering** and **PCA** to group processes into recognizable behavioral profiles (e.g., Background Services, Heavy Applications).
+- **Anomaly Detection:** Utilizes an **Isolation Forest** model to assign an anomaly score (0.0 to 1.0) to every process, instantly flagging weird resource spikes.
+- **Active Learning & Explainability:** Uses **SHAP** values to explain _why_ a process is anomalous. The system asks for human feedback on "uncertain" processes to build a labeled dataset.
+- **Deep Supervised Classification:** Trains a custom **PyTorch Multi-Layer Perceptron (MLP)** directly in the browser based on your feedback, creating a highly personalized anomaly classifier.
 
 ---
 
-## 🏗️ Architecture & Pipeline
+## Architecture & Pipeline
 
 The project is built in 5 continuous phases:
 
@@ -24,20 +24,24 @@ The project is built in 5 continuous phases:
 
 ---
 
-## 🚀 Installation & Setup
+## Installation & Setup
 
 ### Prerequisites
-* Python 3.9+
-* Windows OS (optimized for Windows process tracking)
+
+- Python 3.9+
+- Windows OS (optimized for Windows process tracking)
 
 ### 1. Clone the repository
+
 ```bash
-git clone https://github.com/yourusername/process-anomaly-detector.git
+git clone https://github.com/SoKierkegaard/process-anomaly-detector.git
 cd process-anomaly-detector
 ```
 
 ### 2. Install Dependencies
+
 It is recommended to use a virtual environment.
+
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
@@ -45,13 +49,14 @@ pip install -r requirements.txt
 ```
 
 ### 3. Run the Dashboard
+
 ```bash
 streamlit run app.py
 ```
 
 ---
 
-## 📖 Usage Guide
+## Usage Guide
 
 1. **Start the App:** Once Streamlit starts, navigate to the **Live Telemetry** tab to ensure data is flowing.
 2. **Train Base Models:** The dashboard requires base unsupervised models to function. Run the retraining script in a separate terminal:
@@ -63,11 +68,13 @@ streamlit run app.py
 
 ---
 
-## 🛠️ Tech Stack
-* **UI Framework:** Streamlit
-* **Data Processing:** Pandas, NumPy
-* **Machine Learning:** Scikit-Learn, PyTorch, SHAP
-* **System Metrics:** Psutil
+## Tech Stack
 
-## 📄 License
+- **UI Framework:** Streamlit
+- **Data Processing:** Pandas, NumPy
+- **Machine Learning:** Scikit-Learn, PyTorch, SHAP
+- **System Metrics:** Psutil
+
+## License
+
 This project is open-source and available under the [MIT License](LICENSE).

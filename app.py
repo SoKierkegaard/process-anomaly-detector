@@ -21,7 +21,7 @@ logging.basicConfig(
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Process Anomaly Detector",
-    page_icon="🔬",
+    page_icon="",
     layout="wide",
 )
 
@@ -64,7 +64,7 @@ score_scaler = models.get('score_scaler')
 mlp = models.get('mlp')
 
 # ── Header ────────────────────────────────────────────────────────────────────
-st.title("🔬 Intelligent Process Anomaly Detector")
+st.title("Intelligent Process Anomaly Detector")
 st.caption(
     "Phase 5 — Deep Supervised Classification | "
     "Telemetry + K-Means + Isolation Forest + PyTorch MLP"
@@ -72,7 +72,7 @@ st.caption(
 
 # ── Tabs ──────────────────────────────────────────────────────────────────────
 tab_telemetry, tab_profiling, tab_anomaly, tab_feedback, tab_neural_net = st.tabs(
-    ["📡 Live Telemetry", "📊 Profiling & Clusters", "🚨 Anomaly Scores", "🧠 SHAP Feedback", "🤖 Neural Net Classifier"]
+    ["Live Telemetry", "Profiling & Clusters", "Anomaly Scores", "SHAP Feedback", "Neural Net Classifier"]
 )
 
 # ── Tab 1 — Live Telemetry (Phase 1) ─────────────────────────────────────────
@@ -100,7 +100,7 @@ with tab_telemetry:
     df = worker.get_latest(n=n_rows)
 
     if df.empty:
-        st.info("⏳ Waiting for first telemetry batch… (up to 5 s)")
+        st.info("Waiting for first telemetry batch… (up to 5 s)")
     else:
         m1, m2, m3, m4 = st.columns(4)
         m1.metric("Processes tracked", df["pid"].nunique())
@@ -132,12 +132,12 @@ with tab_profiling:
     st.subheader("Real-time Process Clustering")
     
     if scaler is None or kmeans is None or pca is None:
-        st.warning("⚠️ Phase 2 models not found. Please run `python models/train_phase2.py` first.")
+        st.warning("Phase 2 models not found. Please run `python models/train_phase2.py` first.")
     else:
         df_cluster = worker.get_latest(n=300)
         
         if len(df_cluster) < 10:
-            st.info("⏳ Waiting for more telemetry data to perform clustering...")
+            st.info("Waiting for more telemetry data to perform clustering...")
         else:
             df_features = get_model_input(df_cluster)
             valid_idx = df_features.dropna().index
@@ -168,12 +168,12 @@ with tab_anomaly:
     st.markdown(f"Flagging processes with anomaly scores **$\ge {ANOMALY_SCORE_CUTOFF}$**")
     
     if scaler is None or iforest is None or score_scaler is None:
-        st.warning("⚠️ Phase 3 models not found. Please run `python models/train_phase3.py` first.")
+        st.warning("Phase 3 models not found. Please run `python models/train_phase3.py` first.")
     else:
         df_anomaly = worker.get_latest(n=200)
         
         if len(df_anomaly) < 10:
-            st.info("⏳ Waiting for telemetry...")
+            st.info("Waiting for telemetry...")
         else:
             df_features = get_model_input(df_anomaly)
             valid_idx = df_features.dropna().index
@@ -196,9 +196,9 @@ with tab_anomaly:
                 df_flagged = df_display[df_display["anomaly_score"] >= ANOMALY_SCORE_CUTOFF].sort_values("anomaly_score", ascending=False)
                 
                 if df_flagged.empty:
-                    st.success("✅ System stable. No highly anomalous processes detected right now.")
+                    st.success("System stable. No highly anomalous processes detected right now.")
                 else:
-                    st.error(f"🚨 Detected {len(df_flagged)} anomalous processes!")
+                    st.error(f"Detected {len(df_flagged)} anomalous processes!")
                     for _, row in df_flagged.head(5).iterrows():
                         st.warning(f"**{row['name']}** (PID: {row['pid']}) — Score: {row['anomaly_score']:.3f} | CPU: {row['cpu_percent']}% | RAM: {row['ram_mb']}MB")
                 
@@ -224,15 +224,15 @@ with tab_feedback:
     with col_title:
         st.markdown(f"Help the AI learn by labeling processes it is uncertain about (Score $\pm {UNCERTAINTY_BAND}$ from 0.5).")
     with col_pause:
-        st.toggle("⏸️ Pause Auto-Refresh", key="t4_pause", value=False)
+        st.toggle("Pause Auto-Refresh", key="t4_pause", value=False)
     
     if scaler is None or iforest is None or score_scaler is None:
-        st.warning("⚠️ Phase 3 models not found. Anomaly detection must be running for Active Learning.")
+        st.warning("Phase 3 models not found. Anomaly detection must be running for Active Learning.")
     else:
         df_feedback = worker.get_latest(n=200)
         
         if len(df_feedback) < 10:
-            st.info("⏳ Waiting for telemetry...")
+            st.info("Waiting for telemetry...")
         else:
             df_features = get_model_input(df_feedback)
             valid_idx = df_features.dropna().index
@@ -245,7 +245,7 @@ with tab_feedback:
                 norm_scores = score_scaler.transform(raw_scores.reshape(-1, 1)).flatten()
                 df_display["anomaly_score"] = norm_scores
                 
-                with st.expander("🛠️ Manual Override: Label Any Process", expanded=False):
+                with st.expander("Manual Override: Label Any Process", expanded=False):
                     st.markdown("Select any currently running process to manually assign it a Normal or Suspicious label. Useful for bootstrapping obvious anomalies.")
                     df_sorted_for_select = df_display.sort_values("anomaly_score", ascending=False)
                     process_options = df_sorted_for_select.apply(lambda row: f"{row['name']} (PID: {row['pid']}) - CPU: {row['cpu_percent']}% - RAM: {row['ram_mb']}MB - Score: {row['anomaly_score']:.3f}", axis=1)
@@ -272,9 +272,9 @@ with tab_feedback:
                                 st.toast(f"Manually saved label '{label}' for {selected_row['name']}!")
                             
                             st.markdown("<br>", unsafe_allow_html=True)
-                            if st.button("✅ Force Normal", use_container_width=True, key="btn_force_0"):
+                            if st.button("Force Normal", use_container_width=True, key="btn_force_0"):
                                 save_manual_label(0)
-                            if st.button("🚨 Force Suspicious", use_container_width=True, key="btn_force_1"):
+                            if st.button("Force Suspicious", use_container_width=True, key="btn_force_1"):
                                 save_manual_label(1)
                 
                 # Filter for uncertainty band
@@ -287,7 +287,7 @@ with tab_feedback:
                 ].sort_values("anomaly_score", key=lambda x: abs(x - 0.5))
                 
                 if df_uncertain.empty:
-                    st.success("✅ The AI is highly confident about all recent processes. No feedback needed right now.")
+                    st.success("The AI is highly confident about all recent processes. No feedback needed right now.")
                 else:
                     # Pick the one closest to 0.5 (the most uncertain)
                     target_row = df_uncertain.iloc[0]
@@ -321,9 +321,9 @@ with tab_feedback:
                             df_save.to_csv(LABELS_PATH, mode="a", header=write_header, index=False)
                             st.toast(f"Saved label '{label}' for {target_row['name']}!")
                             
-                        if col_btn1.button("✅ Normal", use_container_width=True):
+                        if col_btn1.button("Normal", use_container_width=True):
                             save_label(0)
-                        if col_btn2.button("🚨 Suspicious", use_container_width=True):
+                        if col_btn2.button("Suspicious", use_container_width=True):
                             save_label(1)
 
     st.divider()
@@ -336,15 +336,15 @@ with tab_feedback:
             
             c_save, c_danger = st.columns([1, 1])
             with c_save:
-                if st.button("💾 Save Label Edits", use_container_width=True):
+                if st.button("Save Label Edits", use_container_width=True):
                     edited_df.to_csv(LABELS_PATH, index=False)
                     st.success("Labels updated successfully!")
                     time.sleep(1)
                     st.rerun()
             
             with c_danger:
-                with st.expander("⚠️ Danger Zone", expanded=False):
-                    if st.button("🗑️ Delete All Labels", use_container_width=True):
+                with st.expander("Danger Zone", expanded=False):
+                    if st.button("Delete All Labels", use_container_width=True):
                         st.session_state["confirm_delete_all"] = True
                     
                     if st.session_state.get("confirm_delete_all", False):
@@ -373,28 +373,28 @@ with tab_neural_net:
     # Show dataset status
     if os.path.exists(LABELS_PATH):
         df_labels = pd.read_csv(LABELS_PATH)
-        st.success(f"📂 Found {len(df_labels)} labeled examples in `labels.csv`.")
+        st.success(f"Found {len(df_labels)} labeled examples in `labels.csv`.")
         
         # Check staleness
         if os.path.exists(MLP_PATH):
             labels_mtime = os.path.getmtime(LABELS_PATH)
             mlp_mtime = os.path.getmtime(MLP_PATH)
             if labels_mtime > mlp_mtime:
-                st.warning("⚠️ New labels are available! Retrain the network to include your latest feedback.")
+                st.warning("New labels are available! Retrain the network to include your latest feedback.")
             else:
-                st.success("✅ Model is up-to-date with your latest labels.")
+                st.success("Model is up-to-date with your latest labels.")
         else:
-            st.warning("⚠️ No model found. Please train the network.")
+            st.warning("No model found. Please train the network.")
     else:
         df_labels = pd.DataFrame()
-        st.warning("⚠️ No labeled data found. Please provide feedback in the SHAP Feedback tab first.")
+        st.warning("No labeled data found. Please provide feedback in the SHAP Feedback tab first.")
 
     st.divider()
 
     c_train, c_metrics = st.columns([1, 2])
     
     with c_train:
-        st.markdown("### 🚀 Retrain Network")
+        st.markdown("### Retrain Network")
         if st.button("Start Live Training", disabled=len(df_labels) < 5, use_container_width=True):
             st.session_state["is_training"] = True # Pause auto-refresh during training
             
@@ -442,7 +442,7 @@ with tab_neural_net:
                 time.sleep(0.05)
                 
     with c_metrics:
-        st.markdown("### 🔍 Live Model Inference")
+        st.markdown("### Live Model Inference")
         if mlp is None or scaler is None:
             st.info("Train the model first to unlock live inference.")
         else:
@@ -468,9 +468,9 @@ with tab_neural_net:
                     df_flagged = df_display[df_display["suspicious_prob"] >= 0.5].sort_values("suspicious_prob", ascending=False)
                     
                     if df_flagged.empty:
-                        st.success("✅ Neural Network says: All systems normal.")
+                        st.success("Neural Network says: All systems normal.")
                     else:
-                        st.error(f"🚨 Neural Network flagged {len(df_flagged)} suspicious processes!")
+                        st.error(f"Neural Network flagged {len(df_flagged)} suspicious processes!")
                         
                     st.dataframe(
                         df_display[["name", "pid", "suspicious_prob", "cpu_percent", "ram_mb", "threads"]].sort_values("suspicious_prob", ascending=False),
