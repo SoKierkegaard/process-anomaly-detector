@@ -21,6 +21,7 @@ import logging
 
 import psutil
 import pandas as pd
+from collections import deque
 import numpy as np
 
 from config import (
@@ -75,8 +76,22 @@ class TelemetryWorker:
 
         # Timestamp of the most recent flush to disk.
         self._last_flush_time: float = time.time()
+        
+        # Keep recent history in memory for fast UI reads
+        self._history = deque(maxlen=5000)
+        self._load_history_from_disk()
+
+        self.save_to_csv: bool = False
 
         os.makedirs(DATA_DIR, exist_ok=True)
+        
+    def _load_history_from_disk(self):
+        if os.path.exists(DATA_PATH):
+            try:
+                df = pd.read_csv(DATA_PATH)
+                self._history.extend(df.tail(5000).to_dict("records"))
+            except Exception as e:
+                logger.error("Failed to load history: %s", e)
 
     # ── Public API ────────────────────────────────────────────────────────────
 
@@ -103,18 +118,15 @@ class TelemetryWorker:
 
     def get_latest(self, n: int = 200) -> pd.DataFrame:
         """
-        Return the last *n* rows from process_data.csv.
+        Return the last *n* rows from the in-memory history.
         Safe to call from the Streamlit main thread at any time.
-        Returns an empty DataFrame if no data has been written yet.
         """
-        if not os.path.exists(DATA_PATH):
+        if not self._history:
             return pd.DataFrame(columns=RAW_COLUMNS)
-        try:
-            df = pd.read_csv(DATA_PATH)
-            return df.tail(n).reset_index(drop=True)
-        except (pd.errors.EmptyDataError, OSError) as exc:
-            logger.warning("get_latest: could not read CSV — %s", exc)
-            return pd.DataFrame(columns=RAW_COLUMNS)
+        
+        # Slicing a deque is not supported, so convert to list first
+        recent = list(self._history)[-n:]
+        return pd.DataFrame(recent).reset_index(drop=True)
 
     # ── Internal loop ─────────────────────────────────────────────────────────
 
@@ -144,6 +156,7 @@ class TelemetryWorker:
             if accepted:
                 with self._buffer_lock:
                     self._buffer.extend(accepted)
+                    self._history.extend(accepted)
 
             # Flush if we have new rows OR the timeout forced a cycle.
             if accepted or force_flush:
@@ -246,6 +259,9 @@ class TelemetryWorker:
                 return
             df = pd.DataFrame(self._buffer, columns=RAW_COLUMNS)
             self._buffer.clear()
+
+        if not self.save_to_csv:
+            return
 
         try:
             write_header = not os.path.exists(DATA_PATH)

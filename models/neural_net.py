@@ -1,4 +1,5 @@
 import os
+import json
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -70,6 +71,7 @@ def train_model_generator():
 
     # Training Loop
     model.train()
+    loss_history = []
     for epoch in range(1, MLP_EPOCHS + 1):
         optimizer.zero_grad()
         
@@ -99,6 +101,8 @@ def train_model_generator():
                 "f1": f1
             }
         
+        loss_history.append(float(loss.item()))
+        
         # Yield state to Streamlit
         yield epoch, float(loss.item()), metrics
 
@@ -106,4 +110,10 @@ def train_model_generator():
     # Ensure directory exists
     os.makedirs(os.path.dirname(MLP_PATH), exist_ok=True)
     torch.save(model.state_dict(), MLP_PATH)
+    
+    # Save metrics and history
+    metrics_path = os.path.join(os.path.dirname(MLP_PATH), "mlp_metrics.json")
+    with open(metrics_path, "w", encoding="utf-8") as f:
+        json.dump({"loss_history": loss_history, "metrics": metrics}, f)
+        
     yield MLP_EPOCHS + 1, 0.0, {"success": f"Model saved successfully to {MLP_PATH}"}

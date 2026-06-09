@@ -26,12 +26,23 @@ st.set_page_config(
 )
 
 # ── Session-scoped telemetry worker ──────────────────────────────────────────
-if "worker" not in st.session_state:
+if "worker" not in st.session_state or not hasattr(st.session_state["worker"], "_history"):
+    if "worker" in st.session_state:
+        try:
+            st.session_state["worker"].stop()
+        except:
+            pass
     worker = TelemetryWorker()
     worker.start()
     st.session_state["worker"] = worker
 
 worker: TelemetryWorker = st.session_state["worker"]
+
+# ── Sync callbacks ────────────────────────────────────────────────────────────
+def sync_pause(source_key: str):
+    new_val = st.session_state[source_key]
+    for k in ["t1_pause", "t2_pause", "t3_pause", "t4_pause", "t5_pause"]:
+        st.session_state[k] = new_val
 
 # ── Load ML Models (Phase 2 & 3) ──────────────────────────────────────────────
 @st.cache_resource
@@ -65,8 +76,7 @@ mlp = models.get('mlp')
 
 # ── Header ────────────────────────────────────────────────────────────────────
 st.title("Intelligent Process Anomaly Detector")
-st.caption(
-    "Phase 5 — Deep Supervised Classification | "
+st.markdown(
     "Telemetry + K-Means + Isolation Forest + PyTorch MLP"
 )
 
@@ -93,7 +103,10 @@ with tab_telemetry:
         sort_col = st.selectbox(
             "Sort by", options=["timestamp", "cpu_percent", "ram_mb", "threads"], key="t1_sort"
         )
-        auto_refresh = st.toggle("Auto-refresh", value=True, key="t1_refresh")
+        st.toggle("Pause Auto-Refresh", key="t1_pause", on_change=sync_pause, args=("t1_pause",))
+        
+        save_csv = st.toggle("Save Data to CSV", value=False, key="t1_save_csv")
+        worker.save_to_csv = save_csv
 
     st.divider()
 
@@ -129,7 +142,11 @@ with tab_telemetry:
 
 # ── Tab 2 — Profiling & Clusters (Phase 2) ───────────────────────────────────
 with tab_profiling:
-    st.subheader("Real-time Process Clustering")
+    col_t2_title, col_t2_pause = st.columns([3, 1])
+    with col_t2_title:
+        st.subheader("Real-time Process Clustering")
+    with col_t2_pause:
+        st.toggle("Pause Auto-Refresh", key="t2_pause", on_change=sync_pause, args=("t2_pause",))
     
     if scaler is None or kmeans is None or pca is None:
         st.warning("Phase 2 models not found. Please run `python models/train_phase2.py` first.")
@@ -164,13 +181,20 @@ with tab_profiling:
 
 # ── Tab 3 — Anomaly Scores (Phase 3) ─────────────────────────────────────────
 with tab_anomaly:
-    st.subheader("Isolation Forest Anomaly Detection")
+    col_t3_title, col_t3_pause = st.columns([3, 1])
+    with col_t3_title:
+        st.subheader("Unsupervised Anomaly Detection (Isolation Forest)")
+    with col_t3_pause:
+        st.toggle("Pause Auto-Refresh", key="t3_pause", on_change=sync_pause, args=("t3_pause",))
     st.markdown(f"Flagging processes with anomaly scores **$\ge {ANOMALY_SCORE_CUTOFF}$**")
     
     if scaler is None or iforest is None or score_scaler is None:
         st.warning("Phase 3 models not found. Please run `python models/train_phase3.py` first.")
     else:
-        df_anomaly = worker.get_latest(n=200)
+        if not st.session_state.get("t3_pause", False):
+            df_anomaly = worker.get_latest(n=200)
+        else:
+            df_anomaly = worker.get_latest(n=200)
         
         if len(df_anomaly) < 10:
             st.info("Waiting for telemetry...")
@@ -199,7 +223,7 @@ with tab_anomaly:
                     st.success("System stable. No highly anomalous processes detected right now.")
                 else:
                     st.error(f"Detected {len(df_flagged)} anomalous processes!")
-                    for _, row in df_flagged.head(5).iterrows():
+                    for _, row in df_flagged.iterrows():
                         st.warning(f"**{row['name']}** (PID: {row['pid']}) — Score: {row['anomaly_score']:.3f} | CPU: {row['cpu_percent']}% | RAM: {row['ram_mb']}MB")
                 
                 st.markdown("### Recent Process Scores")
@@ -224,7 +248,7 @@ with tab_feedback:
     with col_title:
         st.markdown(f"Help the AI learn by labeling processes it is uncertain about (Score $\pm {UNCERTAINTY_BAND}$ from 0.5).")
     with col_pause:
-        st.toggle("Pause Auto-Refresh", key="t4_pause", value=False)
+        st.toggle("Pause Auto-Refresh", key="t4_pause", on_change=sync_pause, args=("t4_pause",))
     
     if scaler is None or iforest is None or score_scaler is None:
         st.warning("Phase 3 models not found. Anomaly detection must be running for Active Learning.")
@@ -247,12 +271,19 @@ with tab_feedback:
                 
                 with st.expander("Manual Override: Label Any Process", expanded=False):
                     st.markdown("Select any currently running process to manually assign it a Normal or Suspicious label. Useful for bootstrapping obvious anomalies.")
-                    df_sorted_for_select = df_display.sort_values("anomaly_score", ascending=False)
-                    process_options = df_sorted_for_select.apply(lambda row: f"{row['name']} (PID: {row['pid']}) - CPU: {row['cpu_percent']}% - RAM: {row['ram_mb']}MB - Score: {row['anomaly_score']:.3f}", axis=1)
-                    selected_process_str = st.selectbox("Select a process:", process_options.tolist(), key="manual_select")
                     
-                    if selected_process_str:
-                        selected_idx = process_options[process_options == selected_process_str].index[0]
+                    # Group by PID to get the latest snapshot of each process
+                    df_latest_pids = df_display.drop_duplicates(subset=['pid'], keep='last').sort_values("anomaly_score", ascending=False)
+                    
+                    def format_process(pid):
+                        row = df_latest_pids[df_latest_pids['pid'] == pid].iloc[0]
+                        return f"{row['name']} (PID: {row['pid']}) - CPU: {row['cpu_percent']}% - RAM: {row['ram_mb']}MB - Score: {row['anomaly_score']:.3f}"
+                    
+                    selected_pid = st.selectbox("Select a process:", df_latest_pids['pid'].tolist(), format_func=format_process, key="manual_select")
+                    
+                    if selected_pid is not None:
+                        # Get the exact row index for the selected PID
+                        selected_idx = df_latest_pids[df_latest_pids['pid'] == selected_pid].index[0]
                         selected_row = df_display.loc[selected_idx]
                         selected_features = df_features.loc[[selected_idx]]
                         
@@ -367,7 +398,11 @@ with tab_feedback:
 
 # ── Tab 5 — Neural Net Classifier (Phase 5) ──────────────────────────────────
 with tab_neural_net:
-    st.subheader("Deep Supervised Classification")
+    col_t5_title, col_t5_pause = st.columns([3, 1])
+    with col_t5_title:
+        st.subheader("Deep Supervised Classification")
+    with col_t5_pause:
+        st.toggle("Pause Auto-Refresh", key="t5_pause", on_change=sync_pause, args=("t5_pause",))
     st.markdown("Train a PyTorch Neural Network directly on your custom feedback.")
 
     # Show dataset status
@@ -440,6 +475,24 @@ with tab_neural_net:
                 
                 # Small sleep to animate smoothly
                 time.sleep(0.05)
+        elif not st.session_state.get("is_training", False):
+            metrics_path = os.path.join(os.path.dirname(MLP_PATH), "mlp_metrics.json")
+            if os.path.exists(metrics_path):
+                import json
+                with open(metrics_path, "r", encoding="utf-8") as f:
+                    try:
+                        data = json.load(f)
+                        st.markdown("#### Last Training Run")
+                        st.line_chart(data.get("loss_history", []))
+                        
+                        m1, m2, m3, m4 = st.columns(4)
+                        metrics = data.get("metrics", {})
+                        m1.metric("Accuracy", f"{metrics.get('accuracy', 0):.2%}")
+                        m2.metric("Precision", f"{metrics.get('precision', 0):.2%}")
+                        m3.metric("Recall", f"{metrics.get('recall', 0):.2%}")
+                        m4.metric("F1-Score", f"{metrics.get('f1', 0):.2%}")
+                    except Exception as e:
+                        st.error(f"Could not load previous training metrics: {e}")
                 
     with c_metrics:
         st.markdown("### Live Model Inference")
@@ -487,6 +540,6 @@ with tab_neural_net:
                     )
 
 # ── Auto-refresh ──────────────────────────────────────────────────────────────
-if st.session_state.get('t1_refresh', True) and not st.session_state.get('is_training', False) and not st.session_state.get('t4_pause', False):
+if not st.session_state.get('is_training', False) and not st.session_state.get('t1_pause', False):
     time.sleep(SAMPLING_INTERVAL_MAX)
     st.rerun()

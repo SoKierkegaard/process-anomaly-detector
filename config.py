@@ -19,7 +19,7 @@ N_CLUSTERS: int = 4  # K-Means cluster count
 UNCERTAINTY_BAND: float = 0.15  # |score - 0.5| ≤ this → "uncertain" for SHAP
 
 # ── MLP Training ─────────────────────────────────────────────────────────────
-MLP_EPOCHS: int = 200
+MLP_EPOCHS: int = 250
 MLP_BATCH_SIZE: int = 32
 MLP_LR: float = 1e-3
 MLP_DROPOUT: float = 0.3
